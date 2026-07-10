@@ -53,7 +53,20 @@ ensureBuild()
 app.disable('x-powered-by')
 app.set('trust proxy', true)
 
-app.use(express.json({ limit: '1mb' }))
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'DENY')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  next()
+})
+
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, _res, buf) => {
+    req.rawBody = buf.toString('utf8')
+  },
+}))
 app.use(express.urlencoded({ extended: true }))
 
 app.get('/health', (_req, res) => {
@@ -62,7 +75,18 @@ app.get('/health', (_req, res) => {
 
 app.post('/api/cashfree-create-order', cashfreeCreateOrder)
 app.post('/api/cashfree-verify-order', cashfreeVerifyOrder)
-app.post('/api/cashfree-webhook', cashfreeWebhook)
+app.post('/api/cashfree-webhook', express.raw({ type: 'application/json', limit: '1mb' }), (req, res) => {
+  req.rawBody = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : ''
+
+  try {
+    req.body = req.rawBody ? JSON.parse(req.rawBody) : {}
+  } catch {
+    res.status(400).json({ error: 'Invalid JSON payload.' })
+    return
+  }
+
+  cashfreeWebhook(req, res)
+})
 app.post('/api/chat', chatHandler)
 app.get('/api/chat/status', chatStatusHandler)
 

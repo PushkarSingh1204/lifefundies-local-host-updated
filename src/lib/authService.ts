@@ -9,11 +9,12 @@ import {
   sendPasswordResetEmail,
   onAuthStateChanged,
   sendEmailVerification,
+  deleteUser,
 } from 'firebase/auth'
 import { generateLFID } from '../utils/generateLFID'
 import { auth } from './firebase'
 import type { User as UserType } from '../types'
-import { createUserDoc, getUserDoc, subscribeToUserDoc } from './userRepository'
+import { createUserDoc, getUserDoc, subscribeToUserDoc, updateUserProfile } from './userRepository'
 import { roleForEmail } from './admin'
 
 // ── Sentinel returned by signUpWithEmail when email verification is pending ──
@@ -22,7 +23,7 @@ import { roleForEmail } from './admin'
 export const EMAIL_VERIFICATION_PENDING = 'EMAIL_VERIFICATION_PENDING' as const
 export type SignUpResult = UserType | typeof EMAIL_VERIFICATION_PENDING
 
-const PENDING_EMAIL_PROFILE_KEY = 'lifefundies:pending-email-profile'
+const REGISTRATION_CONTEXT_KEY = 'lifefundies:registration-context'
 
 const getAuthErrorMessage = (error: any, fallback: string): string => {
   const code = String(error?.code || '')
@@ -40,32 +41,27 @@ const getAuthErrorMessage = (error: any, fallback: string): string => {
   return messages[code] || fallback
 }
 
-const persistPendingEmailProfile = (profile: Pick<UserType, 'uid' | 'lfId' | 'displayName' | 'email' | 'phone' | 'role'>) => {
+const persistRegistrationContext = (uid: string, context: { isMentor: boolean; mentorApplication?: any }) => {
   try {
-    window.sessionStorage.setItem(PENDING_EMAIL_PROFILE_KEY, JSON.stringify(profile))
-    window.sessionStorage.setItem('verify-email', profile.email)
-  } catch {
-    // Non-fatal: verification can still complete with Firebase Auth profile data.
-  }
+    window.sessionStorage.setItem(REGISTRATION_CONTEXT_KEY, JSON.stringify({ uid, ...context }))
+  } catch {}
 }
 
-const readPendingEmailProfile = (uid: string): Partial<UserType> => {
+const readRegistrationContext = (uid: string): { isMentor: boolean; mentorApplication?: any } | null => {
   try {
-    const raw = window.sessionStorage.getItem(PENDING_EMAIL_PROFILE_KEY)
-    if (!raw) return {}
+    const raw = window.sessionStorage.getItem(REGISTRATION_CONTEXT_KEY)
+    if (!raw) return null
     const parsed = JSON.parse(raw)
-    return parsed?.uid === uid ? parsed : {}
+    return parsed?.uid === uid ? parsed : null
   } catch {
-    return {}
+    return null
   }
 }
 
-const clearPendingEmailProfile = () => {
+const clearRegistrationContext = () => {
   try {
-    window.sessionStorage.removeItem(PENDING_EMAIL_PROFILE_KEY)
-  } catch {
-    // Ignore storage failures.
-  }
+    window.sessionStorage.removeItem(REGISTRATION_CONTEXT_KEY)
+  } catch {}
 }
 
 // ── Email/Password Auth ──────────────────────────────────────
@@ -75,6 +71,7 @@ export const signUpWithEmail = async (
   displayName: string,
   phone: string = '',
   role: 'user' | 'mentor' = 'user',
+  mentorApplication?: any
 ): Promise<SignUpResult> => {
   try {
     const safeRole = roleForEmail(email, role === 'mentor' ? 'user' : role)
@@ -83,29 +80,50 @@ export const signUpWithEmail = async (
     const userCredential = await createUserWithEmailAndPassword(auth, email, password)
     const firebaseUser = userCredential.user
 
-    // 2. Set displayName on the Firebase Auth profile while we still have the session
-    await updateProfile(firebaseUser, { displayName })
+    try {
+      // 2. Set displayName on the Firebase Auth profile while we still have the session
+      await updateProfile(firebaseUser, { displayName })
 
-    const pendingUser = {
-      uid: firebaseUser.uid,
-      lfId: generateLFID(firebaseUser.uid),
-      displayName,
-      email,
-      phone,
-      role: safeRole,
-      domains: [],
-      isAnonymous: false,
-      onboardingComplete: false,
-      createdAt: new Date(),
+      // 3. Immediately create the Firestore document
+      const newUser: UserType = {
+        uid: firebaseUser.uid,
+        lfId: generateLFID(firebaseUser.uid),
+        displayName,
+        email,
+        phone,
+        role: safeRole,
+        domains: [],
+        isAnonymous: false,
+        onboardingComplete: false,
+        emailVerified: false,
+        registrationStatus: 'pending_email_verification',
+        ...(mentorApplication ? {
+          mentorApplicationStatus: 'pending',
+          mentorApplication
+        } : {})
+      }
+      await createUserDoc(newUser)
+    } catch (firestoreError) {
+      console.error('Firestore document creation failed, rolling back Auth user:', firestoreError)
+      try {
+        await deleteUser(firebaseUser)
+        console.log('Auth user rolled back successfully.')
+      } catch (authRollbackError) {
+        console.error('Auth user rollback failed (recoverable):', authRollbackError)
+      }
+      throw firestoreError
     }
-    persistPendingEmailProfile(pendingUser)
 
-    // 3. Send exactly one verification email while leaving the current session intact.
-    //    The verify-email screen can then refresh the status without re-prompting for credentials.
+    // 4. Store registration context for best-effort recovery
+    persistRegistrationContext(firebaseUser.uid, {
+      isMentor: role === 'mentor',
+      mentorApplication
+    })
+
+    // 5. Send exactly one verification email
+    window.sessionStorage.setItem('verify-email', email)
     await sendEmailVerification(firebaseUser)
 
-    // 4. Return the sentinel so the UI can show the "check your inbox" screen.
-    //    Firestore profile creation happens only after Firebase confirms emailVerified.
     return EMAIL_VERIFICATION_PENDING
   } catch (error: any) {
     console.error('Sign up error:', error)
@@ -315,26 +333,40 @@ export const ensureVerifiedEmailUserDoc = async (): Promise<UserType> => {
 
   const existingUser = await getUserDoc(currentUser.uid)
   if (existingUser) {
-    clearPendingEmailProfile()
+    if (!existingUser.emailVerified) {
+      await updateUserProfile(currentUser.uid, {
+        emailVerified: true,
+        registrationStatus: 'active'
+      })
+      existingUser.emailVerified = true
+      existingUser.registrationStatus = 'active'
+    }
+    clearRegistrationContext()
     return existingUser
   }
 
-  const pendingProfile = readPendingEmailProfile(currentUser.uid)
+  // Fallback recovery path: document creation failed during signup
+  const regContext = readRegistrationContext(currentUser.uid)
   const newUser: UserType = {
     uid: currentUser.uid,
-    lfId: pendingProfile.lfId || generateLFID(currentUser.uid),
-    displayName: pendingProfile.displayName || currentUser.displayName || 'User',
-    email: currentUser.email || pendingProfile.email || '',
-    phone: pendingProfile.phone || currentUser.phoneNumber || '',
-    role: roleForEmail(currentUser.email || pendingProfile.email, pendingProfile.role || 'user'),
+    lfId: generateLFID(currentUser.uid),
+    displayName: currentUser.displayName || 'User',
+    email: currentUser.email || '',
+    phone: currentUser.phoneNumber || '',
+    role: roleForEmail(currentUser.email || ''),
     domains: [],
     isAnonymous: false,
     onboardingComplete: false,
-    createdAt: new Date(),
+    emailVerified: true,
+    registrationStatus: 'active',
+    ...(regContext?.isMentor ? {
+      mentorApplicationStatus: 'pending',
+      mentorApplication: regContext.mentorApplication
+    } : {})
   }
 
   await createUserDoc(newUser)
-  clearPendingEmailProfile()
+  clearRegistrationContext()
   return newUser
 }
 

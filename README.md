@@ -1,48 +1,68 @@
-# Lifefundies-code-TEAM-PUSHKAR-
+# LifeFundies
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+LifeFundies is a Vite + React application backed by Firebase Auth/Firestore, with a separate admin panel and an Express production server for SPA hosting plus API routes.
 
-## Getting Started
+## Project structure
 
-First, run the development server:
+- Main app: `src/`
+- Admin panel: `admin-panel/`
+- API routes: `api/`
+- Production server: `server.js`
+
+## Local development
+
+Main app:
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Admin panel:
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```bash
+cd admin-panel
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Production build
 
-## Learn More
+Main app:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run build
+node server.js
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Admin panel:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+cd admin-panel
+npm run build
+```
 
-## Deploy on Vercel
+## Environment variables
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Use [.env.production.example](/C:/Users/pushk/lifefundies-main/.env.production.example) as the deployment template.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Important groups:
 
-## Security: leaked API key remediation
+- Firebase client variables
+- Cashfree backend credentials
+- `APP_URL` or `VITE_APP_URL`
+- Optional `VITE_ERROR_REPORT_ENDPOINT`
 
-- **Do not commit secrets**: remove any `.env*` files from the repository (done).
-- **Revoke and rotate the leaked key immediately**: go to Google Cloud Console → APIs & Services → Credentials and revoke the exposed API key, then create a new one.
-- **Invalidate cached builds**: remove built artifacts from the repository (the `dist` built asset was removed) and add `/dist` to `.gitignore` to prevent future commits of build bundles.
-- **Use environment variables**: put secrets into a local `.env` (not committed) and reference them via `import.meta.env.VITE_FIREBASE_API_KEY` or `process.env.*` depending on your runtime.
-- **Close the GitHub secret scanning alert** after you revoke the key and remove the secret from the repo.
+## Production notes
 
-If you want, I can also help to rewrite any source firebase config to read the API key from environment variables instead of embedding it.
+- Firestore rules must be deployed separately through Firebase.
+- Cashfree webhook requests are expected to be signed and are verified server-side with `CASHFREE_SECRET_KEY`.
+- Static assets are cacheable for one year; `index.html` remains uncached for safe SPA deploys.
+
+## Verification
+
+```bash
+npm run lint
+npm run build
+cd admin-panel && npm run build
+```

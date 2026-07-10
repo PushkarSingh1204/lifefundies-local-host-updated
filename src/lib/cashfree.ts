@@ -55,6 +55,8 @@ const getCashfreeMode = (): 'sandbox' | 'production' => {
   return env === 'production' || env === 'prod' ? 'production' : 'sandbox'
 }
 
+const isDev = import.meta.env.DEV
+
 const postJson = async <T>(url: string, body: Record<string, unknown>): Promise<T> => {
   const response = await fetch(url, {
     method: 'POST',
@@ -132,10 +134,12 @@ export const initiateCashfreePayment = async ({
 
 export const verifyCashfreeConfig = () => {
   const mode = getCashfreeMode()
-  console.group('Cashfree Configuration Status')
-  console.log('Mode:', mode)
-  console.log('Server endpoints:', '/api/cashfree-create-order, /api/cashfree-verify-order')
-  console.groupEnd()
+  if (isDev) {
+    console.group('Cashfree Configuration Status')
+    console.log('Mode:', mode)
+    console.log('Server endpoints:', '/api/cashfree-create-order, /api/cashfree-verify-order')
+    console.groupEnd()
+  }
 
   return {
     configured: true,

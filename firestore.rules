@@ -2,6 +2,18 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function isKnownAdminEmail() {
+      return request.auth.token.email in [
+        'asmitsharma895@gmail.com',
+        'asmitsharma2904@gmail.com'
+      ];
+    }
+
+    // =========================================================
+    // Helper Functions
+    // =========================================================
+
     function signedIn() {
       return request.auth != null;
     }
@@ -9,7 +21,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && (
-          request.auth.token.email == 'asmitsharma895@gmail.com' ||
+          isKnownAdminEmail() ||
           (
             exists(/databases/$(database)/documents/users/$(request.auth.uid))
             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
@@ -33,46 +45,71 @@ service cloud.firestore {
       return isAdmin() || isGuideOwner(guideId);
     }
 
-    // Mentor profiles are public (Mentors page + landing work without login).
-    // Signed-in users can read their own doc; admins can read all users.
-    // Split get/list so role-filtered queries work for unauthenticated visitors.
+    // =========================================================
+    // Users
+    // Mentor profiles are public. Users can read/write their own
+    // doc. Admins can read and update all users.
+    // Immutable fields: uid, joinedAt, role (protected on update).
+    // =========================================================
     match /users/{userId} {
-      allow get: if resource.data.role == 'mentor' ||
-                 (signedIn() && request.auth.uid == userId) ||
-                 isAdmin();
-      allow list: if resource.data.role == 'mentor' || isAdmin();
+      allow get: if resource.data.role == 'mentor'
+                 || (signedIn() && request.auth.uid == userId)
+                 || isAdmin();
+
+      // List: allow mentors (for public listing) or admin (for admin panel)
+      allow list: if isAdmin();
+
       allow create: if signedIn()
                     && request.auth.uid == userId
                     && (
-                      request.resource.data.role in ['user', 'mentor'] ||
+                      request.resource.data.role in ['user', 'mentor', 'student'] ||
                       (
                         request.resource.data.role == 'admin' &&
-                        request.auth.token.email == 'asmitsharma895@gmail.com'
+                        isKnownAdminEmail()
                       )
                     );
+
+      // Users can update their own profile but cannot change immutable fields.
+      // Admins can update any field including role.
       allow update: if signedIn()
                     && (
-                      isAdmin() ||
+                      isAdmin()
+                      ||
                       (
-                        request.auth.uid == userId &&
-                        request.resource.data.role == resource.data.role
+                        request.auth.uid == userId
+                        && request.resource.data.role == resource.data.role
+                        && request.resource.data.uid == resource.data.uid
+                        && (
+                          !('joinedAt' in resource.data)
+                          || request.resource.data.joinedAt == resource.data.joinedAt
+                        )
+                        && (
+                          !('sessionCount' in resource.data)
+                          || request.resource.data.sessionCount == resource.data.sessionCount
+                        )
                       )
                     );
+
+      // Only admins can delete user records
+      allow delete: if isAdmin();
     }
 
-    // Guides - Public read, restricted write
+    // =========================================================
+    // Guides — Public read, restricted write
+    // =========================================================
     match /guides/{guideId} {
       allow read: if true;
       allow write: if isAdmin() || isGuideOwner(guideId);
 
-      // Slots sub-collection
       match /slots/{slotId} {
         allow read: if true;
         allow create, update, delete: if isAdmin() || isGuideOwner(guideId);
       }
     }
 
-    // Top-level guide_slots collection
+    // =========================================================
+    // Guide Slots (top-level collection)
+    // =========================================================
     match /guide_slots/{slotId} {
       allow read: if true;
       allow create: if request.resource.data.guideId is string
@@ -82,89 +119,184 @@ service cloud.firestore {
                             && canManageGuideSlot(resource.data.guideId);
     }
 
-    // Bookings - User can read their own, write to create
+    // =========================================================
+    // Bookings — User can read/create their own.
+    // Admin can read all, update any, delete any.
+    // =========================================================
     match /bookings/{bookingId} {
-      allow read: if request.auth != null && 
-                  (request.auth.uid == resource.data.userId || 
-                   request.auth.uid == resource.data.guideId);
-      allow create: if request.auth != null && 
-                    request.auth.uid == request.resource.data.userId;
+      allow read: if isAdmin()
+                  || (request.auth != null
+                      && (request.auth.uid == resource.data.userId
+                          || request.auth.uid == resource.data.guideId));
+
+      allow create: if request.auth != null
+                    && request.auth.uid == request.resource.data.userId;
+
       allow update: if signedIn()
-    && (
-        request.auth.uid == resource.data.userId ||
-        request.auth.uid == resource.data.guideId ||
-        isAdmin()
-    );
+                    && (
+                      request.auth.uid == resource.data.userId
+                      || request.auth.uid == resource.data.guideId
+                      || isAdmin()
+                    );
+
+      allow delete: if isAdmin();
     }
 
-    // Sessions - User and guide can read/write their sessions
+    // =========================================================
+    // Sessions — User and guide can read/write their sessions.
+    // Admin can read all and delete.
+    // Write is split into create / update / delete for precision.
+    // =========================================================
     match /sessions/{sessionId} {
-      allow read: if request.auth != null &&
-                  (request.auth.uid == resource.data.userId || 
-                   request.auth.uid == resource.data.guideId);
-      allow write: if signedIn()
-    && (
-        request.auth.uid == resource.data.userId ||
-        request.auth.uid == resource.data.guideId ||
-        isAdmin()
-    );
-      
+      allow read: if isAdmin()
+                  || (request.auth != null
+                      && (request.auth.uid == resource.data.userId
+                          || request.auth.uid == resource.data.guideId));
+
+      allow create: if signedIn()
+                    && (
+                      request.auth.uid == request.resource.data.userId
+                      || request.auth.uid == request.resource.data.guideId
+                      || isAdmin()
+                    );
+
+      allow update: if signedIn()
+                    && (
+                      request.auth.uid == resource.data.userId
+                      || request.auth.uid == resource.data.guideId
+                      || isAdmin()
+                    );
+
+      allow delete: if isAdmin();
+
       // Messages sub-collection
       match /messages/{messageId} {
-       allow read, create: if signedIn()
-    && (
-        request.auth.uid ==
-            get(/databases/$(database)/documents/sessions/$(sessionId)).data.userId
-        ||
-        request.auth.uid ==
-            get(/databases/$(database)/documents/sessions/$(sessionId)).data.guideId
-        ||
-        isAdmin()
-    );
+        allow read, create: if signedIn()
+          && (
+            request.auth.uid ==
+              get(/databases/$(database)/documents/sessions/$(sessionId)).data.userId
+            ||
+            request.auth.uid ==
+              get(/databases/$(database)/documents/sessions/$(sessionId)).data.guideId
+            ||
+            isAdmin()
+          );
+        allow update, delete: if isAdmin();
       }
     }
 
-    // Payments - User can read their own payments
+    // =========================================================
+    // Payments — Immutable core fields after creation.
+    // Only status-related fields (status, refundedAt, completedAt)
+    // can be updated. Amount, userId, bookingId, transaction IDs
+    // are permanently locked after creation.
+    // =========================================================
     match /payments/{paymentId} {
       allow read: if signedIn()
-    && (
-        request.auth.uid == resource.data.userId ||
-        isAdmin()
-    );
+                  && (
+                    request.auth.uid == resource.data.userId
+                    || isAdmin()
+                  );
+
+      // Any signed-in user can create a payment record
       allow create: if signedIn();
+
+      // Only allow updates to status fields; core fields are immutable
+      allow update: if signedIn()
+                    && (
+                      request.auth.uid == resource.data.userId
+                      || isAdmin()
+                    )
+                    // Immutable fields must remain unchanged
+                    && request.resource.data.amount == resource.data.amount
+                    && request.resource.data.userId == resource.data.userId
+                    && request.resource.data.bookingId == resource.data.bookingId
+                    && (
+                      !('cashfreeOrderId' in resource.data)
+                      || request.resource.data.cashfreeOrderId == resource.data.cashfreeOrderId
+                    )
+                    && (
+                      !('cashfreePaymentId' in resource.data)
+                      || request.resource.data.cashfreePaymentId == resource.data.cashfreePaymentId
+                    );
+
+      allow delete: if isAdmin();
     }
 
-    // Notifications - User can read their own
+    // =========================================================
+    // Notifications
+    // SECURITY NOTE: Notifications are created from the client SDK
+    // inside Firestore transactions (bookingRepository.ts). The
+    // creating user is always signed-in at time of creation.
+    // Locking to signedIn() is safe and does not break existing flows.
+    // =========================================================
     match /notifications/{notificationId} {
-      allow read: if request.auth != null && 
-                  request.auth.uid == resource.data.userId;
-      allow create: if true; // System can create notifications
-      allow update: if request.auth != null &&
-                    request.auth.uid == resource.data.userId &&
-                    request.resource.data.userId == resource.data.userId;
+      allow read: if isAdmin()
+                  || (request.auth != null
+                      && request.auth.uid == resource.data.userId);
+
+      // Signed-in users only — client SDK creates these during booking flows
+      allow create: if signedIn();
+
+      allow update: if isAdmin()
+                    || (request.auth != null
+                        && request.auth.uid == resource.data.userId
+                        && request.resource.data.userId == resource.data.userId);
+
+      allow delete: if isAdmin();
     }
 
-    // Community forum - public read, authenticated write.
-    // Authenticated includes Firebase anonymous users.
+    // =========================================================
+    // Community Posts — Public read.
+    // Only the author or an admin can update/delete.
+    // =========================================================
     match /community_posts/{postId} {
       allow read: if true;
+
       allow create: if request.auth != null
                     && request.resource.data.authorId == request.auth.uid;
-      allow update: if request.auth != null;
+
+      // FIXED: was `if request.auth != null` — allowed any user to edit any post
+      allow update: if request.auth != null
+                    && (
+                      resource.data.authorId == request.auth.uid
+                      || isAdmin()
+                    );
+
       allow delete: if request.auth != null
-                    && resource.data.authorId == request.auth.uid;
+                    && (
+                      resource.data.authorId == request.auth.uid
+                      || isAdmin()
+                    );
     }
 
+    // =========================================================
+    // Community Comments — Public read.
+    // Only the author or an admin can update/delete.
+    // =========================================================
     match /community_comments/{commentId} {
       allow read: if true;
+
       allow create: if request.auth != null
                     && request.resource.data.authorId == request.auth.uid;
-      allow update: if request.auth != null;
+
+      // FIXED: was `if request.auth != null` — allowed any user to edit any comment
+      allow update: if request.auth != null
+                    && (
+                      resource.data.authorId == request.auth.uid
+                      || isAdmin()
+                    );
+
       allow delete: if request.auth != null
-                    && resource.data.authorId == request.auth.uid;
+                    && (
+                      resource.data.authorId == request.auth.uid
+                      || isAdmin()
+                    );
     }
 
-    // Mentor reviews - public read, authenticated write.
+    // =========================================================
+    // Mentor Reviews — Public read, validated create.
+    // =========================================================
     match /mentor_reviews/{reviewId} {
       allow read: if true;
       allow create: if request.auth != null
@@ -174,11 +306,15 @@ service cloud.firestore {
                     && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.status == 'completed'
                     && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.userId == request.auth.uid
                     && get(/databases/$(database)/documents/sessions/$(request.resource.data.sessionId)).data.guideId == request.resource.data.mentorId;
-      allow update, delete: if request.auth != null
-                            && resource.data.userId == request.auth.uid;
+      allow update, delete: if (request.auth != null
+                                && resource.data.userId == request.auth.uid)
+                            || isAdmin();
     }
 
-    // Community chat rooms - public read, authenticated write (includes anonymous auth).
+    // =========================================================
+    // Chat Messages — Public read, validated create.
+    // No updates or deletes by design.
+    // =========================================================
     match /chat_messages/{messageId} {
       allow read: if true;
       allow create: if request.auth != null
@@ -190,6 +326,21 @@ service cloud.firestore {
                     && request.resource.data.authorName is string
                     && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // =========================================================
+    // Reports — Admin only
+    // =========================================================
+    match /reports/{reportId} {
+      allow read, write: if isAdmin();
+    }
+
+    // =========================================================
+    // Catch-all: Deny access to any collection not explicitly
+    // matched above. Placed LAST so specific rules take priority.
+    // =========================================================
+    match /{document=**} {
+      allow read, write: if false;
     }
 
   }

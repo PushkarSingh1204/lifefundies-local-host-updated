@@ -27,7 +27,7 @@ export function LoginPage() {
         navigate('/admin')
       } else if (loggedInUser.role === 'mentor') {
         navigate('/mentor-portal')
-      } else if (loggedInUser.onboardingComplete) {
+      } else if (loggedInUser.onboardingComplete || loggedInUser.mentorApplicationStatus === 'pending') {
         navigate('/dashboard')
       } else {
         navigate('/onboarding')
@@ -50,7 +50,7 @@ export function LoginPage() {
         navigate('/admin')
       } else if (loggedInUser.role === 'mentor') {
         navigate('/mentor-portal')
-      } else if (loggedInUser.onboardingComplete) {
+      } else if (loggedInUser.onboardingComplete || loggedInUser.mentorApplicationStatus === 'pending') {
         navigate('/dashboard')
       } else {
         navigate('/onboarding')
@@ -74,7 +74,7 @@ export function LoginPage() {
         navigate('/admin')
       } else if (loggedInUser.role === 'mentor') {
         navigate('/mentor-portal')
-      } else if (loggedInUser.onboardingComplete) {
+      } else if (loggedInUser.onboardingComplete || loggedInUser.mentorApplicationStatus === 'pending') {
         navigate('/dashboard')
       } else {
         navigate('/onboarding')
@@ -260,7 +260,7 @@ export function RegisterPage() {
       const signUpResult = await signUpWithEmail(form.email, form.password, form.name, form.phone, 'user')
 
       if (signUpResult === EMAIL_VERIFICATION_PENDING) {
-        setError('A verification link has been sent to your email. Please verify your account before signing in.')
+        navigate('/verify-email', { state: { email: form.email } })
         return
       }
 
@@ -441,15 +441,32 @@ export function MentorRegisterPage() {
     try {
       let activeUser = user
       if (!activeUser) {
-        const signUpResult = await signUpWithEmail(form.email, form.password, form.name, form.phone, 'user')
+        const signUpResult = await signUpWithEmail(
+          form.email,
+          form.password,
+          form.name,
+          form.phone,
+          'user',
+          {
+            fullName: form.name,
+            phone: form.phone,
+            qualification: form.qualification,
+            experience: form.experience,
+            expertise: form.expertise.split(',').map(item => item.trim()).filter(Boolean),
+            languages: form.languages.split(',').map(item => item.trim()).filter(Boolean),
+            bio: form.bio,
+          }
+        )
         if (signUpResult === EMAIL_VERIFICATION_PENDING) {
-          setError('Please verify your email before submitting your mentor application.')
+          navigate('/verify-email', { state: { email: form.email } })
           return
         }
         activeUser = signUpResult
         setUser(activeUser)
+        await submitApplication(activeUser.uid)
+      } else {
+        await submitApplication(activeUser.uid)
       }
-      await submitApplication(activeUser.uid)
       navigate('/dashboard')
     } catch (err: any) {
       console.error(err)

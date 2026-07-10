@@ -32,7 +32,20 @@ function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; 
   
   if (loading) return <Preloader />
   if (!user) return <Navigate to="/login" replace />
-  if (requireRole && user.role !== requireRole && user.role !== 'admin') return <Navigate to="/dashboard" replace />
+  
+  // Redirect mentors away from seeker routes
+  if (!requireRole && user.role === 'mentor') {
+    return <Navigate to="/mentor-portal" replace />
+  }
+
+  // Redirect admins away from seeker routes
+  if (!requireRole && user.role === 'admin') {
+    return <Navigate to="/admin" replace />
+  }
+
+  if (requireRole && user.role !== requireRole && user.role !== 'admin') {
+    return <Navigate to="/dashboard" replace />
+  }
   return <>{children}</>
 }
 

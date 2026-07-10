@@ -46,6 +46,8 @@ const mapUserDoc = (uid: string, data: any): UserType => ({
   ...(data.guideStatus ? { guideStatus: data.guideStatus } : {}),
   ...(data.mentorApplicationStatus ? { mentorApplicationStatus: data.mentorApplicationStatus } : {}),
   ...(data.mentorApplication ? { mentorApplication: data.mentorApplication } : {}),
+  emailVerified: data.emailVerified || false,
+  registrationStatus: data.registrationStatus || null,
 })
 
 /**
@@ -87,7 +89,7 @@ export const createUserDoc = async (user: UserType): Promise<void> => {
     await setDoc(userDocRef, {
       ...user,
       lfId: user.lfId || generateLFID(user.uid),
-      createdAt: Timestamp.fromDate(user.createdAt || new Date()),
+      createdAt: user.createdAt ? Timestamp.fromDate(user.createdAt) : serverTimestamp(),
       updatedAt: serverTimestamp(),
     })
   } catch (error) {

@@ -75,13 +75,26 @@ export interface User {
   domains: DomainId[]
   isAnonymous: boolean
   onboardingComplete: boolean
-  createdAt: Date
+  createdAt?: Date
   bio?: string
   city?: string
   profession?: string
   ageGroup?: string
   mentorInterests?: string[]
   onboardingStep?: number
+  mentorApplicationStatus?: 'pending' | 'approved' | 'rejected'
+  mentorApplication?: {
+    fullName: string
+    phone: string
+    qualification: string
+    experience: string
+    expertise: string[]
+    languages: string[]
+    bio: string
+    submittedAt?: any
+  }
+  emailVerified?: boolean
+  registrationStatus?: 'pending_email_verification' | 'active'
 }
 
 export interface Mentor {

@@ -44,7 +44,7 @@ export function VerifyEmailPage() {
       navigate('/admin')
     } else if (resolvedUser.role === 'mentor') {
       navigate('/mentor-portal')
-    } else if (resolvedUser.onboardingComplete) {
+    } else if (resolvedUser.onboardingComplete || resolvedUser.mentorApplicationStatus === 'pending') {
       navigate('/dashboard')
     } else {
       navigate('/onboarding')
