@@ -35,6 +35,12 @@ function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; 
   
   if (loading) return <Preloader />
   if (!user) return <Navigate to="/login" replace />
+
+  // Redirect anonymous users away from mentor application and portal routes
+  const isApplicantRoute = ['/mentor-application', '/mentor-application-status'].includes(location.pathname)
+  if (user.isAnonymous && (isApplicantRoute || requireRole === 'mentor')) {
+    return <Navigate to="/login" replace />
+  }
   
   // Redirect mentors away from seeker routes
   if (!requireRole && user.role === 'mentor') {

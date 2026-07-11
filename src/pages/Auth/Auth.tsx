@@ -149,10 +149,12 @@ export function LoginPage() {
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width="18" />
             Continue with Google
           </button>
-          <button className="auth-social-btn" id="anonymous-login" type="button" onClick={handleAnonymousLogin} disabled={loading} style={{ background: 'var(--clr-bg-card)', borderColor: 'var(--clr-border-strong)' }}>
-            <span style={{ fontSize: '1.1rem' }}>🎭</span>
-            Continue Anonymously
-          </button>
+          {role === 'user' && (
+            <button className="auth-social-btn" id="anonymous-login" type="button" onClick={handleAnonymousLogin} disabled={loading} style={{ background: 'var(--clr-bg-card)', borderColor: 'var(--clr-border-strong)' }}>
+              <span style={{ fontSize: '1.1rem' }}>🎭</span>
+              Continue Anonymously
+            </button>
+          )}
         </div>
 
         <div className="auth-divider"><span>or sign in with email</span></div>

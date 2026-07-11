@@ -21,8 +21,8 @@ export default function MentorApplicationPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!user) {
-      setError('You must be signed in to submit an application.')
+    if (!user || user.isAnonymous) {
+      setError('Guest/Anonymous users cannot submit a mentor application. Please register with a verified email.')
       return
     }
     setLoading(true)
