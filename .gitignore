@@ -47,3 +47,7 @@ next-env.d.ts
 
 # deployment packages
 /lifefundies-hostinger.zip
+
+# admin panel (tracked in separate repository)
+/admin-panel/
+
