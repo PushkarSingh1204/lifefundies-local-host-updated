@@ -114,9 +114,34 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.resource.data.guideId is string
                     && canManageGuideSlot(request.resource.data.guideId);
-      allow update, delete: if resource.data.guideId is string
-                            && request.resource.data.guideId == resource.data.guideId
-                            && canManageGuideSlot(resource.data.guideId);
+      allow update: if (
+                      // 1. Owner / Admin update
+                      resource.data.guideId is string
+                      && request.resource.data.guideId == resource.data.guideId
+                      && canManageGuideSlot(resource.data.guideId)
+                    ) || (
+                      // 2. Seeker booking or cancellation update
+                      signedIn()
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                        'isBooked', 'bookedBy', 'bookingId', 'bookedAt', 'releasedAt', 'updatedAt'
+                      ])
+                      && (
+                        // Booking: transition from unbooked to booked by this user, validating they own the matching 'payment_pending' booking document
+                        (!resource.data.isBooked 
+                          && request.resource.data.isBooked == true 
+                          && request.resource.data.bookedBy == request.auth.uid
+                          && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.userId == request.auth.uid
+                          && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.slotId == slotId
+                          && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'payment_pending')
+                        ||
+                        // Releasing: transition from booked by this user to unbooked
+                        (resource.data.isBooked 
+                          && resource.data.bookedBy == request.auth.uid 
+                          && request.resource.data.isBooked == false)
+                      )
+                    );
+      allow delete: if resource.data.guideId is string
+                    && canManageGuideSlot(resource.data.guideId);
     }
 
     // =========================================================
