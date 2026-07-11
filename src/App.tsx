@@ -18,7 +18,7 @@ import AdminPage from './pages/Admin/Admin'
 import { useAuthStore, useAppStore } from './stores'
 import AuthModal from './components/AuthModal'
 import FAQPage from './pages/FAQ/FAQ'
-import { onAuthStateChange } from './lib/authService'
+import { onAuthStateChange, logout as authServiceLogout } from './lib/authService'
 import { subscribeToUserNotifications } from './lib/notificationRepository'
 import Preloader from './components/Preloader'
 import LFBuddyChatbot from './components/LFBuddyChatbot'
@@ -35,6 +35,13 @@ function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; 
   
   if (loading) return <Preloader />
   if (!user) return <Navigate to="/login" replace />
+
+  // Redirect deactivated users
+  if (user.isActive === false) {
+    useAuthStore.getState().logout()
+    authServiceLogout()
+    return <Navigate to="/login" replace state={{ error: 'Your account has been deactivated. Please contact support.' }} />
+  }
 
   // Redirect anonymous users away from mentor application and portal routes
   const isApplicantRoute = ['/mentor-application', '/mentor-application-status'].includes(location.pathname)

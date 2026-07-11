@@ -96,6 +96,7 @@ export interface User {
   emailVerified?: boolean
   registrationStatus?: 'pending_email_verification' | 'active'
   registrationType?: 'seeker' | 'mentor'
+  isActive?: boolean
 }
 
 export interface Mentor {
@@ -115,6 +116,7 @@ export interface Mentor {
   education?: string
   languages: string[]
   isVerified: boolean
+  isActive?: boolean
   categories?: MentorCategoryId[]
   qualification?: string
   certifications?: string[]

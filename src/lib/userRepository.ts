@@ -369,6 +369,7 @@ const mapGuideDocToMentor = (uid: string, data: any): Mentor => {
     qualification: data.qualification || data.education || '',
     languages: data.languages || data.languagesKnown || ['English', 'Hindi'],
     isVerified: data.isVerified !== undefined ? data.isVerified : true,
+    isActive: data.isActive !== false,
     certifications: data.certifications || [],
   }
 }
@@ -381,7 +382,7 @@ export const subscribeToMentors = (callback: (mentors: Mentor[]) => void) => {
   return onSnapshot(guidesRef, (snapshot) => {
     const mentors = snapshot.docs
       .map(docSnap => mapGuideDocToMentor(docSnap.id, docSnap.data()))
-      .filter(mentor => mentor.isVerified !== false)
+      .filter(mentor => mentor.isVerified !== false && mentor.isActive !== false)
     callback(mentors)
   }, (err) => {
     console.error('Failed to subscribe to mentors:', err)

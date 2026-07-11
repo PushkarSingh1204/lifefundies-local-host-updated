@@ -1,6 +1,6 @@
 import { generateLFID } from '../../utils/generateLFID'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, Mail, Lock, User, Phone, ArrowRight, Shield } from 'lucide-react'
 import { useAuthStore } from '../../stores'
 import { signInWithEmail, signUpWithEmail, signInWithGoogle, signInAnonymously, resetPassword, EMAIL_VERIFICATION_PENDING } from '../../lib/authService'
@@ -13,7 +13,8 @@ export function LoginPage() {
   const [role, setRole] = useState<'user' | 'mentor'>('user')
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const location = useLocation()
+  const [error, setError] = useState((location.state as any)?.error || '')
   const { setUser } = useAuthStore()
   const navigate = useNavigate()
 
