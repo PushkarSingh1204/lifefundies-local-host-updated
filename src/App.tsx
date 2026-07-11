@@ -5,6 +5,8 @@ import Footer from './components/layout/Footer'
 import LandingPage from './pages/Landing/Landing'
 import { LoginPage, RegisterPage, MentorRegisterPage, ForgotPasswordPage } from './pages/Auth/Auth'
 import VerifyEmailPage from './pages/Auth/VerifyEmailPage'
+import MentorApplicationPage from './pages/Auth/MentorApplicationPage'
+import MentorApplicationStatusPage from './pages/Auth/MentorApplicationStatusPage'
 import OnboardingPage from './pages/Onboarding/Onboarding'
 import DashboardPage from './pages/Dashboard/Dashboard'
 import MentorsPage from './pages/Mentors/Mentors'
@@ -41,6 +43,15 @@ function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; 
   // Redirect admins away from seeker routes
   if (!requireRole && user.role === 'admin') {
     return <Navigate to="/admin" replace />
+  }
+
+  // Redirect mentor applicants away from seeker routes
+  if (!requireRole && user.registrationType === 'mentor') {
+    if (!user.mentorApplicationStatus) {
+      return <Navigate to="/mentor-application" replace />
+    } else {
+      return <Navigate to="/mentor-application-status" replace />
+    }
   }
 
   if (requireRole && user.role !== requireRole && user.role !== 'admin') {
@@ -156,6 +167,12 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
         {/* Protected — User */}
+        <Route path="/mentor-application" element={
+          <ProtectedRoute><MentorApplicationPage /></ProtectedRoute>
+        } />
+        <Route path="/mentor-application-status" element={
+          <ProtectedRoute><MentorApplicationStatusPage /></ProtectedRoute>
+        } />
         <Route path="/onboarding" element={
           <ProtectedRoute><OnboardingPage /></ProtectedRoute>
         } />

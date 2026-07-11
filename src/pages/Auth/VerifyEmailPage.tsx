@@ -44,7 +44,13 @@ export function VerifyEmailPage() {
       navigate('/admin')
     } else if (resolvedUser.role === 'mentor') {
       navigate('/mentor-portal')
-    } else if (resolvedUser.onboardingComplete || resolvedUser.mentorApplicationStatus === 'pending') {
+    } else if (resolvedUser.registrationType === 'mentor') {
+      if (!resolvedUser.mentorApplicationStatus) {
+        navigate('/mentor-application')
+      } else {
+        navigate('/mentor-application-status')
+      }
+    } else if (resolvedUser.onboardingComplete) {
       navigate('/dashboard')
     } else {
       navigate('/onboarding')
@@ -144,6 +150,13 @@ export function VerifyEmailPage() {
             <button type="button" className="btn" onClick={handleRefresh} disabled={loading} style={{ width: '100%', padding: '0.875rem', justifyContent: 'center', background: 'var(--clr-bg-card)', color: 'var(--clr-text-primary)', border: '1px solid var(--clr-border-strong)' }}>
               {loading ? <span className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }} /> : <><RefreshCw size={16} /> Refresh verification status</>}
             </button>
+          </div>
+
+          <div style={{ marginTop: '1.25rem', padding: '0.875rem', borderRadius: 'var(--br-sm)', background: 'var(--clr-bg-page)', border: '1px solid var(--clr-border)', textAlign: 'left' }}>
+            <p className="body-sm text-muted" style={{ margin: 0, lineHeight: '1.5' }}>
+              <strong>Didn't receive the email?</strong><br />
+              Please check your Spam/Junk folder. Sometimes verification emails may be delivered there. If you still don't receive it, you can resend the verification email.
+            </p>
           </div>
 
           <p className="auth-switch body-sm" style={{ textAlign: 'center', marginTop: '1rem' }}>

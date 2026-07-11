@@ -48,6 +48,7 @@ const mapUserDoc = (uid: string, data: any): UserType => ({
   ...(data.mentorApplication ? { mentorApplication: data.mentorApplication } : {}),
   emailVerified: data.emailVerified || false,
   registrationStatus: data.registrationStatus || null,
+  registrationType: data.registrationType || null,
 })
 
 /**

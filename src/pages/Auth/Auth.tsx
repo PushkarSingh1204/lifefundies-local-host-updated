@@ -27,7 +27,13 @@ export function LoginPage() {
         navigate('/admin')
       } else if (loggedInUser.role === 'mentor') {
         navigate('/mentor-portal')
-      } else if (loggedInUser.onboardingComplete || loggedInUser.mentorApplicationStatus === 'pending') {
+      } else if (loggedInUser.registrationType === 'mentor') {
+        if (!loggedInUser.mentorApplicationStatus) {
+          navigate('/mentor-application')
+        } else {
+          navigate('/mentor-application-status')
+        }
+      } else if (loggedInUser.onboardingComplete) {
         navigate('/dashboard')
       } else {
         navigate('/onboarding')
@@ -50,7 +56,13 @@ export function LoginPage() {
         navigate('/admin')
       } else if (loggedInUser.role === 'mentor') {
         navigate('/mentor-portal')
-      } else if (loggedInUser.onboardingComplete || loggedInUser.mentorApplicationStatus === 'pending') {
+      } else if (loggedInUser.registrationType === 'mentor') {
+        if (!loggedInUser.mentorApplicationStatus) {
+          navigate('/mentor-application')
+        } else {
+          navigate('/mentor-application-status')
+        }
+      } else if (loggedInUser.onboardingComplete) {
         navigate('/dashboard')
       } else {
         navigate('/onboarding')
@@ -74,7 +86,13 @@ export function LoginPage() {
         navigate('/admin')
       } else if (loggedInUser.role === 'mentor') {
         navigate('/mentor-portal')
-      } else if (loggedInUser.onboardingComplete || loggedInUser.mentorApplicationStatus === 'pending') {
+      } else if (loggedInUser.registrationType === 'mentor') {
+        if (!loggedInUser.mentorApplicationStatus) {
+          navigate('/mentor-application')
+        } else {
+          navigate('/mentor-application-status')
+        }
+      } else if (loggedInUser.onboardingComplete) {
         navigate('/dashboard')
       } else {
         navigate('/onboarding')
@@ -402,75 +420,38 @@ export function MentorRegisterPage() {
     email: '',
     phone: '',
     password: '',
-    qualification: '',
-    experience: '',
-    expertise: '',
-    languages: '',
-    bio: '',
   })
   const [showPass, setShowPass] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const { user, setUser } = useAuthStore()
+  const { setUser } = useAuthStore()
   const navigate = useNavigate()
 
   const update = (field: string, value: string) => setForm(f => ({ ...f, [field]: value }))
-
-  const submitApplication = async (uid: string) => {
-    const payload = {
-      mentorApplicationStatus: 'pending',
-      mentorApplication: {
-        fullName: form.name,
-        phone: form.phone,
-        qualification: form.qualification,
-        experience: form.experience,
-        expertise: form.expertise.split(',').map(item => item.trim()).filter(Boolean),
-        languages: form.languages.split(',').map(item => item.trim()).filter(Boolean),
-        bio: form.bio,
-        submittedAt: serverTimestamp(),
-      },
-      updatedAt: serverTimestamp(),
-    }
-    await updateDoc(doc(db, 'users', uid), payload)
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError('')
     try {
-      let activeUser = user
-      if (!activeUser) {
-        const signUpResult = await signUpWithEmail(
-          form.email,
-          form.password,
-          form.name,
-          form.phone,
-          'user',
-          {
-            fullName: form.name,
-            phone: form.phone,
-            qualification: form.qualification,
-            experience: form.experience,
-            expertise: form.expertise.split(',').map(item => item.trim()).filter(Boolean),
-            languages: form.languages.split(',').map(item => item.trim()).filter(Boolean),
-            bio: form.bio,
-          }
-        )
-        if (signUpResult === EMAIL_VERIFICATION_PENDING) {
-          navigate('/verify-email', { state: { email: form.email } })
-          return
-        }
-        activeUser = signUpResult
-        setUser(activeUser)
-        await submitApplication(activeUser.uid)
-      } else {
-        await submitApplication(activeUser.uid)
+      const signUpResult = await signUpWithEmail(
+        form.email,
+        form.password,
+        form.name,
+        form.phone,
+        'user',
+        undefined,
+        'mentor'
+      )
+      if (signUpResult === EMAIL_VERIFICATION_PENDING) {
+        navigate('/verify-email', { state: { email: form.email } })
+        return
       }
-      navigate('/dashboard')
+      setUser(signUpResult)
+      navigate('/mentor-application')
     } catch (err: any) {
       console.error(err)
-      setError(err.message || 'Failed to submit guide application')
+      setError(err.message || 'Failed to create guide account')
     } finally {
       setLoading(false)
     }
@@ -478,79 +459,71 @@ export function MentorRegisterPage() {
 
   return (
     <div className="auth-page">
-      <div className="auth-card auth-card--wide animate-scaleIn">
+      <div className="auth-card animate-scaleIn">
         <div className="auth-card__header">
           <div className="auth-logo">
             <img className="brand-logo auth-brand-logo" src="/logo.png" alt="LifeFundies Logo" style={{ height: '60px', objectFit: 'contain', margin: '0 auto', display: 'block' }} />
           </div>
-          <h1 className="heading-1">Guide Application</h1>
-          <p className="body-sm text-muted">Applications create a seeker account first. Guide access starts after manual approval.</p>
+          <h1 className="heading-1">Guide Account Creation</h1>
+          <p className="body-sm text-muted">Create an account to start your mentor application.</p>
         </div>
 
         <form className="auth-form" onSubmit={handleSubmit}>
           {error && <div className="auth-error">{error}</div>}
-          {!user && (
-            <>
-              <div className="auth-form-grid">
-                <div className="form-group">
-                  <label className="form-label" htmlFor="mentor-name">Full Name</label>
-                  <input id="mentor-name" className="form-input" value={form.name} onChange={e => update('name', e.target.value)} required />
-                </div>
-                <div className="form-group">
-                  <label className="form-label" htmlFor="mentor-phone">Phone Number</label>
-                  <input id="mentor-phone" className="form-input" value={form.phone} onChange={e => update('phone', e.target.value)} />
-                </div>
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="mentor-email">Email address</label>
-                <input id="mentor-email" type="email" className="form-input" value={form.email} onChange={e => update('email', e.target.value)} required />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="mentor-password">Password</label>
-                <div className="input-wrapper">
-                  <input id="mentor-password" type={showPass ? 'text' : 'password'} className="form-input input-with-icon-right" value={form.password} onChange={e => update('password', e.target.value)} minLength={8} required />
-                  <button type="button" className="input-toggle" onClick={() => setShowPass(!showPass)} aria-label="Toggle password">
-                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
           <div className="auth-form-grid">
             <div className="form-group">
-              <label className="form-label" htmlFor="mentor-qualification">Qualification</label>
-              <input id="mentor-qualification" className="form-input" value={form.qualification} onChange={e => update('qualification', e.target.value)} required />
+              <label className="form-label" htmlFor="mentor-name">Full Name</label>
+              <div className="input-wrapper">
+                <User size={16} className="input-icon" />
+                <input id="mentor-name" type="text" className="form-input input-with-icon" placeholder="Asmit Sharma" value={form.name} onChange={e => update('name', e.target.value)} required />
+              </div>
             </div>
             <div className="form-group">
-              <label className="form-label" htmlFor="mentor-experience">Experience</label>
-              <input id="mentor-experience" className="form-input" value={form.experience} onChange={e => update('experience', e.target.value)} required />
-            </div>
-          </div>
-          <div className="auth-form-grid">
-            <div className="form-group">
-              <label className="form-label" htmlFor="mentor-expertise">Expertise Domains</label>
-              <input id="mentor-expertise" className="form-input" placeholder="Career, Confidence" value={form.expertise} onChange={e => update('expertise', e.target.value)} required />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="mentor-languages">Languages Known</label>
-              <input id="mentor-languages" className="form-input" placeholder="Hindi, English" value={form.languages} onChange={e => update('languages', e.target.value)} required />
+              <label className="form-label" htmlFor="mentor-phone">Phone Number</label>
+              <div className="input-wrapper">
+                <Phone size={16} className="input-icon" />
+                <input id="mentor-phone" type="tel" className="form-input input-with-icon" placeholder="+91 98765 43210" value={form.phone} onChange={e => update('phone', e.target.value)} />
+              </div>
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label" htmlFor="mentor-bio">Bio / About Me</label>
-            <textarea id="mentor-bio" className="form-input" rows={4} value={form.bio} onChange={e => update('bio', e.target.value)} required />
+            <label className="form-label" htmlFor="mentor-email">Email address</label>
+            <div className="input-wrapper">
+              <Mail size={16} className="input-icon" />
+              <input id="mentor-email" type="email" className="form-input input-with-icon" placeholder="asmit@lifefundies.com" value={form.email} onChange={e => update('email', e.target.value)} required />
+            </div>
           </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="mentor-password">Password</label>
+            <div className="input-wrapper">
+              <Lock size={16} className="input-icon" />
+              <input id="mentor-password" type={showPass ? 'text' : 'password'} className="form-input input-with-icon input-with-icon-right" placeholder="Min. 8 characters" value={form.password} onChange={e => update('password', e.target.value)} minLength={8} required />
+              <button type="button" className="input-toggle" onClick={() => setShowPass(!showPass)} aria-label="Toggle password">
+                {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', padding: '0.875rem' }}>
-            {loading ? <span className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }} /> : <>Submit Application <ArrowRight size={16} /></>}
+            {loading ? <span className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }} /> : <>Create Guide Account <ArrowRight size={16} /></>}
           </button>
-          <p className="auth-switch body-sm">
-            Already approved? <Link to="/login" className="auth-switch__link">Sign in as mentor</Link>
+
+          <p className="body-sm text-muted" style={{ textAlign: 'center' }}>
+            By registering you agree to our{' '}
+            <Link to="/terms" style={{ color: 'var(--clr-primary-light)' }}>Terms</Link> &{' '}
+            <Link to="/privacy" style={{ color: 'var(--clr-primary-light)' }}>Privacy Policy</Link>
           </p>
         </form>
+
+        <p className="auth-switch body-sm">
+          Already approved? <Link to="/login" className="auth-switch__link">Sign in as mentor</Link>
+        </p>
       </div>
     </div>
   )
 }
+
+
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')

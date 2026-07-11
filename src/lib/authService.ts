@@ -71,7 +71,8 @@ export const signUpWithEmail = async (
   displayName: string,
   phone: string = '',
   role: 'user' | 'mentor' = 'user',
-  mentorApplication?: any
+  mentorApplication?: any,
+  registrationType?: 'seeker' | 'mentor'
 ): Promise<SignUpResult> => {
   try {
     const safeRole = roleForEmail(email, role === 'mentor' ? 'user' : role)
@@ -97,6 +98,7 @@ export const signUpWithEmail = async (
         onboardingComplete: false,
         emailVerified: false,
         registrationStatus: 'pending_email_verification',
+        registrationType: registrationType || (role === 'mentor' ? 'mentor' : 'seeker'),
         ...(mentorApplication ? {
           mentorApplicationStatus: 'pending',
           mentorApplication
@@ -116,7 +118,7 @@ export const signUpWithEmail = async (
 
     // 4. Store registration context for best-effort recovery
     persistRegistrationContext(firebaseUser.uid, {
-      isMentor: role === 'mentor',
+      isMentor: role === 'mentor' || registrationType === 'mentor',
       mentorApplication
     })
 
@@ -359,7 +361,8 @@ export const ensureVerifiedEmailUserDoc = async (): Promise<UserType> => {
     onboardingComplete: false,
     emailVerified: true,
     registrationStatus: 'active',
-    ...(regContext?.isMentor ? {
+    registrationType: regContext?.isMentor ? 'mentor' : 'seeker',
+    ...(regContext?.isMentor && regContext.mentorApplication ? {
       mentorApplicationStatus: 'pending',
       mentorApplication: regContext.mentorApplication
     } : {})

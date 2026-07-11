@@ -95,6 +95,7 @@ export interface User {
   }
   emailVerified?: boolean
   registrationStatus?: 'pending_email_verification' | 'active'
+  registrationType?: 'seeker' | 'mentor'
 }
 
 export interface Mentor {
