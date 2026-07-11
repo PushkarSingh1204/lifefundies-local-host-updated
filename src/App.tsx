@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import LandingPage from './pages/Landing/Landing'
@@ -31,6 +31,7 @@ import ScrollToHash from './components/layout/ScrollToHash'
 // Protected route wrapper
 function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; requireRole?: string }) {
   const { user, loading } = useAuthStore()
+  const location = useLocation()
   
   if (loading) return <Preloader />
   if (!user) return <Navigate to="/login" replace />
@@ -47,10 +48,13 @@ function ProtectedRoute({ children, requireRole }: { children: React.ReactNode; 
 
   // Redirect mentor applicants away from seeker routes
   if (!requireRole && user.registrationType === 'mentor') {
-    if (!user.mentorApplicationStatus) {
-      return <Navigate to="/mentor-application" replace />
-    } else {
-      return <Navigate to="/mentor-application-status" replace />
+    const isApplicantRoute = ['/mentor-application', '/mentor-application-status'].includes(location.pathname)
+    if (!isApplicantRoute) {
+      if (!user.mentorApplicationStatus) {
+        return <Navigate to="/mentor-application" replace />
+      } else {
+        return <Navigate to="/mentor-application-status" replace />
+      }
     }
   }
 
