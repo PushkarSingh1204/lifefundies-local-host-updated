@@ -18,6 +18,10 @@ const buildDir = path.join(__dirname, process.env.VITE_BUILD_DIR || 'build')
 const indexPath = path.join(buildDir, 'index.html')
 const chatRooms = new Map()
 
+if (!fs.existsSync(indexPath)) {
+  throw new Error(`Missing production build at ${indexPath}. Run npm run build and deploy the committed build/ folder.`)
+}
+
 const getReferencedAssets = () => {
   if (!fs.existsSync(indexPath)) return []
   const indexHtml = fs.readFileSync(indexPath, 'utf8')
